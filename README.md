@@ -6,6 +6,7 @@ An app for drawing endless, seamless patterns. It works like the trick of drawin
 
 - Live infinite preview, with straight, half drop, brick, mirror and pinwheel repeats
 - 66 pens, a color wheel, and size, opacity and steady hand sliders
+- Mirror tool: put the center anywhere, turn it, and draw in 2 to 24 mirrored or spinning sections at once
 - Fill, shapes, erasers, layers, move and resize, undo
 - Image upload, with an option to remove white paper from scans
 - Export as PNG, JPEG, WebP, SVG or PDF: one seamless tile, a filled image, or four papers to print
