@@ -364,11 +364,14 @@ const flood=p=>{need=0;compose();const g=grp(),w=comp.width,h=comp.height,D=comp
  act=l.id;commit(setL(act,l=>({vis:1,o:[...l.o.slice(0,at2),o,...l.o.slice(at2)]})))};
 
 /* ---------- pointer input ---------- */
-const pts=new Map();let g0=null,drag=null,penSeen=0,space=0;
+const pts=new Map();let g0=null,drag=null,penSeen=0,penId=null,space=0;
 const loc=e=>{const r=ed.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 const zoomAt=(p,f)=>{const z=clamp(V.z*f,.08,8);f=z/V.z;V.x=p[0]-(p[0]-V.x)*f;V.y=p[1]-(p[1]-V.y)*f;V.z=z;V.fit=0;show()};
 const press=(e,l)=>e.pointerType=='pen'&&e.pressure?e.pressure:(()=>{const v=l?Math.hypot(e.clientX-l.cx,e.clientY-l.cy)/Math.max(1,e.timeStamp-l.t):0;return clamp(.85-v*.28,.25,.85)})();
-ed.addEventListener('pointerdown',e=>{e.preventDefault();shut();if(anim)return;try{ed.setPointerCapture(e.pointerId)}catch{}const p=loc(e);pts.set(e.pointerId,p);if(e.pointerType=='pen')penSeen=1;
+ed.addEventListener('pointerdown',e=>{e.preventDefault();shut();if(anim)return;try{ed.setPointerCapture(e.pointerId)}catch{}const p=loc(e);
+ /* a stylus always wins: drop whatever a resting palm started, and ignore new touches until it lifts */
+ if(e.pointerType=='pen'){penSeen=1;penId=e.pointerId;pts.clear();g0=null;if(drag&&drag.undo)doc=drag.undo;drag=null;live=null}else if(penId!=null)return;
+ pts.set(e.pointerId,p);
  if(pts.size==2){if(live){live=null;draw()}if(drag&&drag.undo){doc=drag.undo;draw()}drag=null;const[a,b]=[...pts.values()];g0={d:Math.hypot(a[0]-b[0],a[1]-b[1]),m:[(a[0]+b[0])/2,(a[1]+b[1])/2]};return}if(pts.size>2)return;
  const w=toW(...p),t=S.tool;
  if(t=='hand'||space||e.button==1||(penSeen&&e.pointerType=='touch'&&t!='move')){drag={k:'pan',p};return}if(e.button)return;
@@ -381,7 +384,7 @@ ed.addEventListener('pointerdown',e=>{e.preventDefault();shut();if(anim)return;t
   const h=hits(w,8/V.z);sel=h&&{id:h.o.id,C:h.C};if(h)drag={k:'mv',undo:doc,q:ap(inv(h.C),...w),t0:h.o.t||I,Ci:inv(h.C)};opts();show()}});
 const wipeAt=w=>{const h=hits(w,S.erSize/2);if(h){drag.n++;doc={...doc,layers:doc.layers.map(l=>l.o.includes(h.o)?{...l,o:l.o.filter(o=>o!==h.o)}:l)};draw()}};
 const pick=p=>{const d=ex.getImageData(clamp(p[0]*dpr|0,0,ed.width-1),clamp(p[1]*dpr|0,0,ed.height-1),1,1).data;setC(hex([d[0],d[1],d[2]]),1)};
-ed.addEventListener('pointermove',e=>{const p=loc(e);cur=e.pointerType=='touch'?null:p;const prev=pts.get(e.pointerId);if(prev)pts.set(e.pointerId,p);
+ed.addEventListener('pointermove',e=>{const p=loc(e);if(e.pointerType!='touch')cur=p;else if(penId==null)cur=null;const prev=pts.get(e.pointerId);if(!prev&&(e.pointerType=='touch'||pts.size))return;if(prev)pts.set(e.pointerId,p);
  if(pts.size>=2&&g0){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];V.x+=m[0]-g0.m[0];V.y+=m[1]-g0.m[1];zoomAt(m,d/(g0.d||1));g0={d,m};return}
  if(!drag){show();return}const w=toW(...p),D=drag;
  if(D.k=='pan'){V.x+=p[0]-D.p[0];V.y+=p[1]-D.p[1];D.p=p;V.fit=0;show()}
@@ -391,7 +394,7 @@ ed.addEventListener('pointermove',e=>{const p=loc(e);cur=e.pointerType=='touch'?
  else if(D.k=='del')wipeAt(w);else if(D.k=='pick')pick(p);
  else if(D.Ci){const q=ap(D.Ci,...w);let t;D.n=1;if(D.k=='mv')t=mul([1,0,0,1,q[0]-D.q[0],q[1]-D.q[1]],D.t0);else{const[cx,cy]=D.c,a=[D.q[0]-cx,D.q[1]-cy],b=[q[0]-cx,q[1]-cy];let s=1,r=0;if(D.k=='scale')s=clamp(Math.hypot(...b)/(Math.hypot(...a)||1),.03,30);else{r=Math.atan2(b[1],b[0])-Math.atan2(a[1],a[0]);if(e.shiftKey)r=Math.round(r/(PI/12))*PI/12}const c=Math.cos(r)*s,n=Math.sin(r)*s;t=mul(mul([1,0,0,1,cx,cy],mul([c,n,-n,c,0,0],[1,0,0,1,-cx,-cy])),D.t0)}doc=upd(sel.id,()=>({t}));draw()}});
 const push=(n,pr)=>live.pts.push(r1(n[0]),r1(n[1]),Math.round(pr*100)/100),fresh=()=>{live={...live}};
-const up=e=>{if(!pts.delete(e.pointerId))return;if(pts.size<2)g0=null;const D=drag;if(pts.size||!D)return;drag=null;const bad=e.type=='pointercancel';
+const up=e=>{if(e.pointerId===penId)penId=null;if(!pts.delete(e.pointerId))return;if(pts.size<2)g0=null;const D=drag;if(pts.size||!D)return;drag=null;const bad=e.type=='pointercancel';
  if(D.k=='pen'&&live){if(D.n&&D.end)push(D.end,D.pr);const o={...live};if(D.n)o.pts.splice(3,3);live=null;bad?draw():add(o)}
  else if(D.k=='shape'&&live){const o=live;live=null;bad?draw():add(o)}
  else if(D.k=='fill'&&!bad){if(Math.hypot(loc(e)[0]-D.p[0],loc(e)[1]-D.p[1])<12)flood(D.w)}
